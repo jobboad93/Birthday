@@ -8,7 +8,7 @@ const START_TIMESTAMP = "2026-01-07T22:18:00+05:30";
 
 // Direct image URL from Google Drive
 const HER_PHOTO =
-  "https://lh3.googleusercontent.com/d/13I1IDDYSUF5uoOCJsB0DugsIeBU9nlyl";
+  "https://lh3.googleusercontent.com/d/1qWhJ62zYW-lSo1DZYgtXZuUpVgnPgO20";
 
 function computeElapsed(startIso) {
   const diff = Math.max(0, Date.now() - new Date(startIso).getTime());

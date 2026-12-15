@@ -14,7 +14,7 @@ export default function Note() {
   const navigate = useNavigate();
 
   return (
-    <div className="care-glow relative min-h-[calc(100vh-3rem)] overflow-hidden flex items-center justify-center px-5 py-12">
+    <div className="care-glow relative flex min-h-[calc(100dvh-4rem)] w-full items-center justify-center overflow-x-hidden px-5 py-10">
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -29,7 +29,7 @@ export default function Note() {
             <HeartMark size={12} className="text-[#F4A6B8]" />
           </p>
           <h1 className="font-serif text-3xl sm:text-4xl font-light text-cream">
-            For you, Sahithi
+            For you Sahithi
           </h1>
         </div>
 
@@ -78,7 +78,7 @@ export default function Note() {
               className="flex items-center justify-end gap-2 pt-2"
             >
               <span className="font-serif text-sm italic text-stone-600">
-                — [your name]
+                — [Your Name]
               </span>
               <HeartMark size={14} className="text-[#F4A6B8]" />
             </motion.div>

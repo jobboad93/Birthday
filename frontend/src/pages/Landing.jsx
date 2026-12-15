@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { EASE, DUR, SPRING } from "../lib/motion";
+import { useBackgroundMusic } from "../lib/BackgroundMusicContext";
 import FloatingHearts from "../components/FloatingHearts";
 import HeartMark from "../components/HeartMark";
 
@@ -18,6 +19,7 @@ const HER_PHOTO =
 export default function Landing({ onLightsChange, onArrowTransition }) {
   const navigate = useNavigate();
   const reduce = useReducedMotion();
+  const { startThemeMusic } = useBackgroundMusic() || {};
   const [beat, setBeat] = useState("dark");
   const [splitting, setSplitting] = useState(false);
   const [unfolding, setUnfolding] = useState(false);
@@ -71,13 +73,14 @@ export default function Landing({ onLightsChange, onArrowTransition }) {
   /* ---- Turn on lights (Beat 3 → 4): golden illumination flood ---- */
   const handleLightsOn = useCallback(() => {
     if (beat !== "spotlight") return;
+    startThemeMusic?.();
     if (reduce) {
       setBeat("reveal");
       return;
     }
     setLighting(true);
     setBeat("reveal");
-  }, [beat, reduce]);
+  }, [beat, reduce, startThemeMusic]);
 
   /* ---- Arrow click (Beat 4 → /timeline): golden forward sweep ---- */
   const handleArrowContinue = useCallback(() => {

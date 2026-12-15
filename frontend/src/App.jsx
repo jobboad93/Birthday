@@ -13,6 +13,7 @@ import Cake from "./pages/Cake";
 import Memories from "./pages/Memories";
 import Note from "./pages/Note";
 import { EASE, DUR } from "./lib/motion";
+import { BackgroundMusicProvider } from "./lib/BackgroundMusicContext";
 
 const STEPS = [
   { path: "/", label: "01" },
@@ -25,7 +26,9 @@ const STEPS = [
 export default function App() {
   return (
     <BrowserRouter>
-      <AppShell />
+      <BackgroundMusicProvider>
+        <AppShell />
+      </BackgroundMusicProvider>
     </BrowserRouter>
   );
 }

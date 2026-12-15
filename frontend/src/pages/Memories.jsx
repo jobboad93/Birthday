@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { EASE, DUR } from "../lib/motion";
+import { useBackgroundMusic } from "../lib/BackgroundMusicContext";
 import FloatingHearts from "../components/FloatingHearts";
 import HeartMark from "../components/HeartMark";
 
@@ -58,6 +59,7 @@ export default function Memories() {
   const navigate = useNavigate();
   const reduce = useReducedMotion();
   const isMobile = useIsMobile(640);
+  const { pauseThemeMusic, resumeThemeMusic } = useBackgroundMusic() || {};
 
   const [phase, setPhase] = useState("closed");
   const [pageIndex, setPageIndex] = useState(0);
@@ -66,10 +68,17 @@ export default function Memories() {
 
   const currentAudioRef = useRef(null);
   const fadeTimersRef = useRef(new Set());
+  const fadeInTimerRef = useRef(null);
   const mutedRef = useRef(muted);
   mutedRef.current = muted;
+  const resumeThemeRef = useRef(resumeThemeMusic);
+  resumeThemeRef.current = resumeThemeMusic;
 
   const clearAllFadeTimers = useCallback(() => {
+    if (fadeInTimerRef.current) {
+      clearInterval(fadeInTimerRef.current);
+      fadeInTimerRef.current = null;
+    }
     fadeTimersRef.current.forEach((id) => clearInterval(id));
     fadeTimersRef.current.clear();
   }, []);
@@ -102,32 +111,50 @@ export default function Memories() {
     fadeTimersRef.current.add(timer);
   }, []);
 
-  const fadeInAudio = useCallback((audio, targetVol, durationMs = 450) => {
+  const fadeInAudio = useCallback((audio, targetVol, durationMs = 1800) => {
     if (!audio) return;
+    if (fadeInTimerRef.current) {
+      clearInterval(fadeInTimerRef.current);
+      fadeInTimerRef.current = null;
+    }
+
     if (targetVol <= 0) {
       audio.volume = 0;
       return;
     }
 
+    const startVol = audio.volume;
     const stepMs = 25;
     const steps = Math.max(1, Math.floor(durationMs / stepMs));
     let step = 0;
 
     const timer = setInterval(() => {
       step += 1;
-      const nextVol = Math.min(targetVol, targetVol * (step / steps));
-      audio.volume = nextVol;
+      const linear = Math.min(1, step / steps);
+      // Smooth ease-in curve so the song picks up gently from low to high
+      const eased = Math.pow(linear, 2.2);
+      const nextVol = startVol + (targetVol - startVol) * eased;
+      audio.volume = Math.min(targetVol, Math.max(0, nextVol));
       if (step >= steps) {
         clearInterval(timer);
         fadeTimersRef.current.delete(timer);
+        if (fadeInTimerRef.current === timer) {
+          fadeInTimerRef.current = null;
+        }
       }
     }, stepMs);
 
+    fadeInTimerRef.current = timer;
     fadeTimersRef.current.add(timer);
   }, []);
 
   const playSlotMusic = useCallback(
     (slot) => {
+      if (fadeInTimerRef.current) {
+        clearInterval(fadeInTimerRef.current);
+        fadeInTimerRef.current = null;
+      }
+
       if (currentAudioRef.current) {
         fadeOutAndStop(currentAudioRef.current, 380);
         currentAudioRef.current = null;
@@ -146,7 +173,7 @@ export default function Memories() {
         .play()
         .then(() => {
           if (currentAudioRef.current !== audio) return;
-          fadeInAudio(audio, mutedRef.current ? 0 : TARGET_VOLUME, 450);
+          fadeInAudio(audio, mutedRef.current ? 0 : TARGET_VOLUME, 1800);
         })
         .catch(() => {
           // Ignore playback errors if audio file is missing or blocked
@@ -161,12 +188,16 @@ export default function Memories() {
       const activeAudio = currentAudioRef.current;
       if (activeAudio) {
         if (nextMuted) {
+          if (fadeInTimerRef.current) {
+            clearInterval(fadeInTimerRef.current);
+            fadeInTimerRef.current = null;
+          }
           activeAudio.volume = 0;
         } else {
           if (activeAudio.paused) {
             activeAudio.play().catch(() => {});
           }
-          fadeInAudio(activeAudio, TARGET_VOLUME, 300);
+          fadeInAudio(activeAudio, TARGET_VOLUME, 900);
         }
       }
       return nextMuted;
@@ -188,6 +219,7 @@ export default function Memories() {
         currentAudioRef.current.src = "";
         currentAudioRef.current = null;
       }
+      resumeThemeRef.current?.();
     };
   }, [clearAllFadeTimers]);
 
@@ -203,6 +235,7 @@ export default function Memories() {
 
   const openBook = () => {
     if (phase !== "closed") return;
+    pauseThemeMusic?.();
     setPageIndex(0);
     setPhase("opening");
     playSlotMusic(PHOTO_SLOTS[0]);
@@ -222,6 +255,7 @@ export default function Memories() {
     } else {
       setFlipping("close");
       playSlotMusic(null);
+      resumeThemeMusic?.();
       setTimeout(() => {
         setFlipping(null);
         setPhase("closed-done");
@@ -677,6 +711,7 @@ export default function Memories() {
                   whileHover={{ scale: 1.03 }}
                   whileTap={{ scale: 0.97 }}
                   onClick={() => {
+                    pauseThemeMusic?.();
                     setPageIndex(0);
                     setPhase("open");
                     playSlotMusic(PHOTO_SLOTS[0]);

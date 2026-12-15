@@ -3,6 +3,7 @@ import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import confetti from "canvas-confetti";
 import { EASE, DUR, SPRING } from "../lib/motion";
+import { playBlowAir, playCakeCut, playLittleClaps } from "../lib/sfx";
 import FloatingHearts from "../components/FloatingHearts";
 import HeartMark from "../components/HeartMark";
 
@@ -19,19 +20,35 @@ export default function Cake() {
   const navigate = useNavigate();
   const reduce = useReducedMotion();
 
+  const [blown, setBlown] = useState(false);
   const [isSliced, setIsSliced] = useState(false);
   const [knifeDown, setKnifeDown] = useState(false);
-  const [blown, setBlown] = useState(false);
   const [wishMade, setWishMade] = useState(false);
 
+  /* Step 1: Blow out candles -> air sound + candles turn off + realistic claps */
+  const blowCandles = () => {
+    if (blown) return;
+    setBlown(true);
+    playBlowAir();
+
+    setTimeout(() => {
+      playLittleClaps();
+    }, 340);
+  };
+
+  /* Step 2: Slice cake -> gold knife sweep + cake cut sound + realistic claps */
   const cut = () => {
-    if (isSliced || knifeDown) return;
+    if (!blown || isSliced || knifeDown) return;
     setKnifeDown(true);
 
     setTimeout(() => {
       setKnifeDown(false);
       setIsSliced(true);
-      setBlown(true);
+      playCakeCut();
+
+      setTimeout(() => {
+        playLittleClaps();
+      }, 140);
 
       if (!reduce) {
         confetti({
@@ -45,6 +62,16 @@ export default function Cake() {
         });
       }
     }, 520);
+  };
+
+  const handleCakeTap = () => {
+    if (!blown) {
+      blowCandles();
+      return;
+    }
+    if (!isSliced) {
+      cut();
+    }
   };
 
   const makeWish = () => {
@@ -64,9 +91,25 @@ export default function Cake() {
     }
   };
 
+  const headingText = wishMade
+    ? "Happy Birthday Dheyam 👻"
+    : isSliced
+    ? "Close your eyes & make a wish"
+    : blown
+    ? "Now slice the cake ✦"
+    : "Make a wish Sahiluu";
+
+  const subText = !blown
+    ? "Tap the candles to blow them out"
+    : !isSliced
+    ? "Tap or swipe down across the cake to slice"
+    : wishMade
+    ? "I hope every wish you make comes true"
+    : "Take a second, then tap below";
+
   return (
     <div className="care-glow relative flex min-h-[calc(100dvh-4rem)] w-full flex-col overflow-x-hidden px-5 pt-16 pb-8 sm:py-16">
-      {/* Lit backdrop — matches the illuminated birthday reveal & Timeline */}
+      {/* Lit backdrop */}
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
@@ -103,28 +146,26 @@ export default function Cake() {
         <div className="space-y-1.5">
           <AnimatePresence mode="wait">
             <motion.h1
-              key={wishMade ? "wished" : isSliced ? "sliced" : "initial"}
+              key={
+                wishMade
+                  ? "wished"
+                  : isSliced
+                  ? "sliced"
+                  : blown
+                  ? "blown"
+                  : "initial"
+              }
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
               transition={{ duration: 0.4, ease: EASE }}
               className="font-serif text-3xl sm:text-4xl font-light text-cream"
             >
-              {wishMade
-                ? "Happy Birthday Dheyam 👻"
-                : isSliced
-                ? "Close your eyes & make a wish"
-                : "Make a wish Sahiluu"}
+              {headingText}
             </motion.h1>
           </AnimatePresence>
 
-          <p className="text-sm text-cream-dim">
-            {!isSliced
-              ? "Tap or swipe down across the cake to slice"
-              : wishMade
-              ? "I hope every wish you make comes true"
-              : "Take a second, then tap below"}
-          </p>
+          <p className="text-sm text-cream-dim">{subText}</p>
         </div>
 
         {/* ---- Interactive 3-Tier Boutique Cake ---- */}
@@ -151,12 +192,27 @@ export default function Cake() {
             }}
           />
 
-          {/* Subtle pulsing center cut guide before slicing */}
-          {!isSliced && !knifeDown && !reduce && (
+          {/* Step 1 Guide: Subtle blow cue above candles */}
+          {!blown && !reduce && (
             <motion.div
               aria-hidden
-              animate={{ opacity: [0.2, 0.65, 0.2] }}
+              animate={{ opacity: [0.45, 0.95, 0.45], y: [0, -3, 0] }}
               transition={{ duration: 2.2, repeat: Infinity, ease: "easeInOut" }}
+              className="pointer-events-none absolute left-1/2 top-0 z-20 -translate-x-1/2"
+            >
+              <span className="rounded-full border border-gold/35 bg-ink/85 px-2.5 py-0.5 text-[9px] uppercase tracking-[0.22em] text-gold-soft shadow-[0_0_12px_rgba(252,217,140,0.2)]">
+                ✦ Blow candles
+              </span>
+            </motion.div>
+          )}
+
+          {/* Step 2 Guide: Subtle pulsing center cut guide after candles are blown */}
+          {blown && !isSliced && !knifeDown && !reduce && (
+            <motion.div
+              aria-hidden
+              initial={{ opacity: 0 }}
+              animate={{ opacity: [0.25, 0.75, 0.25] }}
+              transition={{ duration: 2.0, repeat: Infinity, ease: "easeInOut" }}
               className="pointer-events-none absolute left-1/2 top-5 bottom-6 z-20 w-px -translate-x-1/2 border-l border-dashed border-gold-soft/70 flex flex-col items-center justify-between"
             >
               <span className="h-1.5 w-1.5 rounded-full bg-gold-soft shadow-[0_0_8px_#FCD98C]" />
@@ -176,9 +232,7 @@ export default function Cake() {
                 transition={{ duration: 0.52, ease: EASE }}
                 className="pointer-events-none absolute left-1/2 top-0 z-30 -translate-x-1/2 flex flex-col items-center"
               >
-                {/* Knife Handle */}
                 <div className="h-5 w-1.5 rounded-t-full bg-cream/90" />
-                {/* Glowing Gold Blade */}
                 <div
                   className="h-14 w-[3px] rounded-b-full shadow-[0_0_16px_#F5B94A]"
                   style={{
@@ -192,11 +246,18 @@ export default function Cake() {
 
           <motion.button
             type="button"
-            onClick={cut}
+            data-no-click-sfx="true"
+            onClick={handleCakeTap}
             onPanEnd={(_, info) => {
-              if (!isSliced && info.offset.y > 22) cut();
+              if (blown && !isSliced && info.offset.y > 22) cut();
             }}
-            aria-label={isSliced ? "Cake sliced" : "Slice the cake"}
+            aria-label={
+              !blown
+                ? "Blow out the candles"
+                : isSliced
+                ? "Cake sliced"
+                : "Slice the cake"
+            }
             disabled={isSliced}
             className={`relative mx-auto block w-full max-w-[20.5rem] select-none touch-none focus:outline-none focus-visible:ring-2 focus-visible:ring-gold rounded-2xl ${
               isSliced ? "cursor-default" : "cursor-pointer"
@@ -208,7 +269,6 @@ export default function Cake() {
               aria-hidden
             >
               <defs>
-                {/* Tier Cylindrical Gradients */}
                 <linearGradient id="tierTopGrad" x1="0" y1="0" x2="1" y2="0">
                   <stop offset="0%" stopColor="#EADBC0" />
                   <stop offset="35%" stopColor="#FAF3E6" />
@@ -230,7 +290,6 @@ export default function Cake() {
                   <stop offset="100%" stopColor="#C4933B" />
                 </linearGradient>
 
-                {/* Ganache / Icing Drip Gradients */}
                 <linearGradient id="dripBlush" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor="#F7B8C7" />
                   <stop offset="100%" stopColor="#E08A9F" />
@@ -246,7 +305,6 @@ export default function Cake() {
                   <stop offset="100%" stopColor="#EAE0C9" />
                 </linearGradient>
 
-                {/* Layered Sponge Interior Revealed on Slice */}
                 <linearGradient id="spongeInterior" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor="#F7F1E3" />
                   <stop offset="16%" stopColor="#F4A6B8" />
@@ -290,7 +348,6 @@ export default function Cake() {
                     rx="2"
                     fill="url(#spongeInterior)"
                   />
-                  {/* Buttercream filling lines */}
                   {[94, 108, 123, 139, 155].map((ly) => (
                     <line
                       key={ly}
@@ -443,7 +500,6 @@ export default function Cake() {
 /* ------------------------------------------------------------------ */
 
 function CakeBody({ blown, reduce }) {
-  // 4 evenly spaced candles placed symmetrically so none get sliced down the center
   const candleXs = [88, 114, 146, 172];
 
   return (
@@ -451,7 +507,6 @@ function CakeBody({ blown, reduce }) {
       {/* Candles & Flickering Flames / Smoke */}
       {candleXs.map((cx, i) => (
         <g key={i}>
-          {/* Candle Stick */}
           <rect
             x={cx - 2.2}
             y="54"
@@ -462,7 +517,6 @@ function CakeBody({ blown, reduce }) {
             stroke="#DFCEA9"
             strokeWidth="0.8"
           />
-          {/* Subtle gold spiral stripe */}
           <line
             x1={cx - 1.8}
             y1="61"
@@ -479,7 +533,6 @@ function CakeBody({ blown, reduce }) {
             stroke="#F5B94A"
             strokeWidth="1"
           />
-          {/* Wick */}
           <line
             x1={cx}
             y1="51"
@@ -494,21 +547,18 @@ function CakeBody({ blown, reduce }) {
               className={reduce ? "" : "animate-flicker"}
               style={{ transformOrigin: `${cx}px 51px` }}
             >
-              {/* Soft outer flame halo */}
               <circle
                 cx={cx}
                 cy="43"
                 r="7.5"
                 fill="rgba(252, 217, 140, 0.24)"
               />
-              {/* Outer warm flame */}
               <path
                 d={`M ${cx} 35 C ${cx + 4.2} 41, ${cx + 3.6} 48, ${cx} 50 C ${
                   cx - 3.6
                 } 48, ${cx - 4.2} 41, ${cx} 35 Z`}
                 fill="#FCD98C"
               />
-              {/* Inner bright core */}
               <path
                 d={`M ${cx} 40 C ${cx + 2} 43.5, ${cx + 1.8} 47.5, ${cx} 49 C ${
                   cx - 1.8
@@ -559,7 +609,6 @@ function CakeBody({ blown, reduce }) {
         d="M 54 111 Q 54 106 61 106 H 199 Q 206 106 206 111 V 115 C 201 115, 199 124, 195 124 C 191 124, 190 114, 185 114 C 180 114, 178 127, 173 127 C 168 127, 167 114, 162 114 C 157 114, 155 122, 150 122 C 145 122, 143 114, 138 114 C 133 114, 132 120, 130 120 C 128 120, 127 114, 122 114 C 117 114, 115 122, 110 122 C 105 122, 103 114, 98 114 C 93 114, 92 127, 87 127 C 82 127, 80 114, 75 114 C 70 114, 69 124, 65 124 C 61 124, 59 115, 54 115 Z"
         fill="url(#dripGold)"
       />
-      {/* Delicate gold pearl accents on middle tier */}
       {[72, 98, 116, 144, 162, 188].map((px) => (
         <circle key={px} cx={px} cy="132" r="1.6" fill="#FFF6DC" opacity="0.85" />
       ))}
@@ -577,7 +626,6 @@ function CakeBody({ blown, reduce }) {
         d="M 34 144 Q 34 138 42 138 H 218 Q 226 138 226 144 V 148 C 220 148, 218 158, 213 158 C 208 158, 206 147, 200 147 C 194 147, 192 161, 186 161 C 180 161, 178 147, 172 147 C 166 147, 164 156, 158 156 C 152 156, 150 147, 144 147 C 138 147, 135 154, 130 154 C 125 154, 122 147, 116 147 C 110 147, 108 156, 102 156 C 96 156, 94 147, 88 147 C 82 147, 80 161, 74 161 C 68 161, 66 147, 60 147 C 54 147, 52 158, 47 158 C 42 158, 40 148, 34 148 Z"
         fill="url(#dripCream)"
       />
-      {/* Bottom pearl piping trim */}
       {Array.from({ length: 24 }, (_, idx) => {
         const bx = 40 + idx * 7.8;
         return (

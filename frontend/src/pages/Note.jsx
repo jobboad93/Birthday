@@ -277,7 +277,7 @@ export default function Note() {
             className="relative z-10 flex items-center justify-end gap-2 border-t border-gold/25 pt-4 mt-2"
           >
             <span className="font-serif text-base sm:text-lg font-medium italic text-gold-soft">
-              — Just someone who cares
+              — A Person who cares
             </span>
             <HeartMark size={15} className="text-[#F4A6B8]" />
           </motion.div>

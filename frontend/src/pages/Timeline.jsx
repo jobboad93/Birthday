@@ -77,7 +77,7 @@ export default function Timeline() {
         <div className="space-y-1 sm:space-y-1.5">
           <div>
             <h1 className="font-serif text-3xl sm:text-4xl md:text-5xl font-light text-cream leading-tight">
-              Manam matlakovadam start chesi...
+              Manam matladkovadam start chesi...
             </h1>
           </div>
 

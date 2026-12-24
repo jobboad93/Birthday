@@ -1,8 +1,9 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import {
   BrowserRouter,
   Routes,
   Route,
+  Navigate,
   useLocation,
   useNavigate,
 } from "react-router-dom";
@@ -14,6 +15,8 @@ import Memories from "./pages/Memories";
 import Note from "./pages/Note";
 import { EASE, DUR } from "./lib/motion";
 import { BackgroundMusicProvider } from "./lib/BackgroundMusicContext";
+
+const UNLOCK_KEY = "bday_unlocked";
 
 const STEPS = [
   { path: "/", label: "01" },
@@ -36,6 +39,17 @@ export default function App() {
 function AppShell() {
   const { pathname } = useLocation();
   const [landingLit, setLandingLit] = useState(false);
+  const [unlocked, setUnlocked] = useState(() => {
+    try {
+      return sessionStorage.getItem(UNLOCK_KEY) === "true";
+    } catch {
+      return false;
+    }
+  });
+
+  const handleUnlock = useCallback(() => {
+    setUnlocked(true);
+  }, []);
 
   // Dark only during Beats 1–3 on Landing; lit on Reveal and all other pages
   const isLit = pathname !== "/" || landingLit;
@@ -44,9 +58,13 @@ function AppShell() {
     <div className="grain relative min-h-[100dvh] overflow-x-hidden bg-ink text-cream flex flex-col">
       <ScrollToTop />
       <AmbientBackground isLit={isLit} />
-      <TopNav />
+      <TopNav unlocked={unlocked} />
       <div className="relative z-10 flex-1 pt-16">
-        <AnimatedRoutes onLandingLightsChange={setLandingLit} />
+        <AnimatedRoutes
+          unlocked={unlocked}
+          onUnlock={handleUnlock}
+          onLandingLightsChange={setLandingLit}
+        />
       </div>
     </div>
   );
@@ -93,7 +111,7 @@ function AmbientBackground({ isLit }) {
   );
 }
 
-function TopNav() {
+function TopNav({ unlocked }) {
   const location = useLocation();
   const navigate = useNavigate();
   const activeIndex = Math.max(
@@ -108,16 +126,21 @@ function TopNav() {
         <nav className="flex items-center justify-center gap-5">
           {STEPS.map((step, i) => {
             const active = i === activeIndex;
+            const locked = !unlocked && step.path !== "/";
             return (
               <button
                 key={step.path}
-                onClick={() => navigate(step.path)}
-                aria-label={`Step ${i + 1}`}
+                type="button"
+                disabled={locked}
+                onClick={() => !locked && navigate(step.path)}
+                aria-label={`Step ${i + 1}${locked ? " (locked)" : ""}`}
                 aria-current={active ? "step" : undefined}
-                className={`cursor-pointer text-[11px] tracking-[0.25em] transition-colors duration-300 ${
-                  active
-                    ? "text-gold"
-                    : "text-cream-faint hover:text-cream-dim"
+                className={`text-[11px] tracking-[0.25em] transition-colors duration-300 ${
+                  locked
+                    ? "cursor-not-allowed text-cream-faint/40"
+                    : active
+                    ? "cursor-pointer text-gold"
+                    : "cursor-pointer text-cream-faint hover:text-cream-dim"
                 }`}
               >
                 {step.label}
@@ -138,7 +161,7 @@ function TopNav() {
   );
 }
 
-function AnimatedRoutes({ onLandingLightsChange }) {
+function AnimatedRoutes({ unlocked, onUnlock, onLandingLightsChange }) {
   const location = useLocation();
   return (
     <AnimatePresence mode="wait">
@@ -152,12 +175,30 @@ function AnimatedRoutes({ onLandingLightsChange }) {
         <Routes location={location}>
           <Route
             path="/"
-            element={<Landing onLightsChange={onLandingLightsChange} />}
+            element={
+              <Landing
+                unlocked={unlocked}
+                onUnlock={onUnlock}
+                onLightsChange={onLandingLightsChange}
+              />
+            }
           />
-          <Route path="/timeline" element={<Timeline />} />
-          <Route path="/cake" element={<Cake />} />
-          <Route path="/memories" element={<Memories />} />
-          <Route path="/note" element={<Note />} />
+          <Route
+            path="/timeline"
+            element={unlocked ? <Timeline /> : <Navigate to="/" replace />}
+          />
+          <Route
+            path="/cake"
+            element={unlocked ? <Cake /> : <Navigate to="/" replace />}
+          />
+          <Route
+            path="/memories"
+            element={unlocked ? <Memories /> : <Navigate to="/" replace />}
+          />
+          <Route
+            path="/note"
+            element={unlocked ? <Note /> : <Navigate to="/" replace />}
+          />
         </Routes>
       </motion.div>
     </AnimatePresence>

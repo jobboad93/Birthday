@@ -13,10 +13,18 @@ const INTRO_LINE =
 const NAME = "Sahithi";
 
 // Direct image URL from Google Drive (same as Timeline)
-const HER_PHOTO =
+const HER_PHOTO = 
   "https://lh3.googleusercontent.com/d/1wdNSOavc6dpwPUP5ZhSKEHp1g_JXP0Rr";
 
-export default function Landing({ onLightsChange, onArrowTransition }) {
+const UNLOCK_KEY = "bday_unlocked";
+const SITE_PASSCODE = (import.meta.env.VITE_SITE_PASSCODE ?? "").trim();
+
+export default function Landing({
+  onLightsChange,
+  onArrowTransition,
+  unlocked: unlockedProp,
+  onUnlock,
+}) {
   const navigate = useNavigate();
   const reduce = useReducedMotion();
   const { startThemeMusic } = useBackgroundMusic() || {};
@@ -24,6 +32,15 @@ export default function Landing({ onLightsChange, onArrowTransition }) {
   const [splitting, setSplitting] = useState(false);
   const [unfolding, setUnfolding] = useState(false);
   const [lighting, setLighting] = useState(false);
+  const [localUnlocked, setLocalUnlocked] = useState(() => {
+    try {
+      return sessionStorage.getItem(UNLOCK_KEY) === "true";
+    } catch {
+      return false;
+    }
+  });
+
+  const isUnlocked = unlockedProp ?? localUnlocked;
   const lightsOn = beat === "reveal";
 
   useEffect(() => {
@@ -48,16 +65,47 @@ export default function Landing({ onLightsChange, onArrowTransition }) {
     return () => clearTimeout(t);
   }, [lighting]);
 
-  /* ---- Unwrap (Beat 1 → 2): gift-wrap screen split ---- */
-  const handleUnwrap = useCallback(() => {
-    if (beat !== "dark") return;
-    if (reduce) {
+  /* ---- Unwrap (Beat 1 → 2): verify passcode, unlock site, split screen ---- */
+  const handleUnwrap = useCallback(
+    (enteredPassword = "") => {
+      if (beat !== "dark") return { ok: true };
+
+      if (!isUnlocked) {
+        if (!SITE_PASSCODE) {
+          return {
+            ok: false,
+            error: "Passcode not set in .env (restart dev server).",
+          };
+        }
+
+        const cleaned = enteredPassword.trim();
+        if (!cleaned) {
+          return { ok: false, error: "Enter the passcode first." };
+        }
+
+        if (cleaned.toLowerCase() !== SITE_PASSCODE.toLowerCase()) {
+          return { ok: false, error: "Wrong passcode — try again." };
+        }
+
+        try {
+          sessionStorage.setItem(UNLOCK_KEY, "true");
+        } catch {
+          // Ignore storage errors in restricted browsing modes
+        }
+        setLocalUnlocked(true);
+        onUnlock?.();
+      }
+
+      if (reduce) {
+        setBeat("letter");
+        return { ok: true };
+      }
+      setSplitting(true);
       setBeat("letter");
-      return;
-    }
-    setSplitting(true);
-    setBeat("letter");
-  }, [beat, reduce]);
+      return { ok: true };
+    },
+    [beat, isUnlocked, onUnlock, reduce]
+  );
 
   /* ---- Open letter (Beat 2 → 3): light-unfold screen burst ---- */
   const handleLetterOpen = useCallback(() => {
@@ -92,7 +140,12 @@ export default function Landing({ onLightsChange, onArrowTransition }) {
     <div className="care-glow relative flex min-h-[calc(100dvh-4rem)] w-full flex-col overflow-x-hidden px-5 py-6 sm:px-6">
       <AnimatePresence mode="wait">
         {beat === "dark" && (
-          <DarkRoom key="dark" reduce={reduce} onBegin={handleUnwrap} />
+          <DarkRoom
+            key="dark"
+            reduce={reduce}
+            unlocked={isUnlocked}
+            onBegin={handleUnwrap}
+          />
         )}
         {beat === "letter" && (
           <Letter key="letter" onOpen={handleLetterOpen} />
@@ -129,7 +182,39 @@ export default function Landing({ onLightsChange, onArrowTransition }) {
 
 const TITLE_WORDS = ["A", "Little", "Something", "For", "You", "Sahiluuu..."];
 
-function DarkRoom({ onBegin, reduce }) {
+function DarkRoom({ onBegin, reduce, unlocked }) {
+  const [password, setPassword] = useState("");
+  const [showPass, setShowPass] = useState(false);
+  const [error, setError] = useState("");
+  const [shake, setShake] = useState(false);
+  const shakeTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (shakeTimerRef.current) clearTimeout(shakeTimerRef.current);
+    };
+  }, []);
+
+  const triggerShake = () => {
+    if (shakeTimerRef.current) clearTimeout(shakeTimerRef.current);
+    setShake(false);
+    requestAnimationFrame(() => {
+      setShake(true);
+      shakeTimerRef.current = setTimeout(() => setShake(false), 450);
+    });
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    const res = onBegin(password);
+    if (res && !res.ok) {
+      setError(res.error);
+      triggerShake();
+    } else {
+      setError("");
+    }
+  };
+
   return (
     <motion.div
       initial={{ opacity: 0 }}
@@ -225,99 +310,186 @@ function DarkRoom({ onBegin, reduce }) {
         />
       </div>
 
-      {/* Gift-wrapped "Unwrap it ✦" button */}
-      <div className="relative flex items-center justify-center pt-2">
-        <motion.button
-          type="button"
-          aria-label="Unwrap it"
-          initial={{ opacity: 0, y: 14 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 1.45, duration: DUR.med, ease: EASE }}
-          whileHover={{ scale: 1.04 }}
-          whileTap={{ scale: 0.94 }}
-          onClick={onBegin}
-          className="group relative inline-flex cursor-pointer select-none items-center justify-center rounded-full text-sm tracking-wide text-gold-soft"
-        >
-          {/* Left half of pill */}
-          <span
-            aria-hidden
-            className="absolute inset-y-0 left-0 w-1/2 rounded-l-full border border-r-0 border-gold/45 bg-gold/10 backdrop-blur-sm transition-colors duration-200 group-hover:border-gold/70 group-hover:bg-gold/20"
-          />
-          {/* Right half of pill */}
-          <span
-            aria-hidden
-            className="absolute inset-y-0 right-0 w-1/2 rounded-r-full border border-l-0 border-gold/45 bg-gold/10 backdrop-blur-sm transition-colors duration-200 group-hover:border-gold/70 group-hover:bg-gold/20"
-          />
-
-          {/* Vertical ribbon strand */}
-          <span
-            aria-hidden
-            className="pointer-events-none absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2"
-            style={{ width: 2, height: "calc(100% + 12px)" }}
+      {/* Password bar + Gift-wrapped "Unwrap it ✦" button */}
+      <form
+        onSubmit={handleSubmit}
+        className="relative flex w-full flex-col items-center gap-4 pt-1"
+      >
+        {!unlocked && (
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{
+              opacity: 1,
+              y: 0,
+              x: shake && !reduce ? [0, -8, 8, -6, 6, -3, 3, 0] : 0,
+            }}
+            transition={{
+              opacity: { delay: 1.32, duration: DUR.med, ease: EASE },
+              y: { delay: 1.32, duration: DUR.med, ease: EASE },
+              x: { duration: 0.42 },
+            }}
+            className="w-full max-w-[17.5rem] sm:max-w-[19rem] space-y-2"
           >
-            <span
-              className="block h-full w-full rounded-full"
-              style={{
-                background:
-                  "linear-gradient(180deg, rgba(252,217,140,0) 0%, rgba(252,217,140,0.95) 22%, rgba(245,185,74,0.95) 78%, rgba(252,217,140,0) 100%)",
-              }}
-            />
-          </span>
+            <div className="relative">
+              <span
+                aria-hidden
+                className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gold-soft/70"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  className="h-4 w-4"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <rect x="4" y="11" width="16" height="10" rx="2.5" />
+                  <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+                </svg>
+              </span>
 
-          {/* Diamond ribbon knot */}
-          <span
-            aria-hidden
-            className="pointer-events-none absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2"
-          >
-            <span className="block h-2.5 w-2.5 rotate-45 rounded-[2px] bg-gold-soft shadow-[0_0_10px_rgba(245,185,74,0.85)] ring-1 ring-[#FFF6DC]/70" />
-          </span>
-
-          {/* Inner glow + shimmer sweep */}
-          <span
-            aria-hidden
-            className="pointer-events-none absolute inset-0 overflow-hidden rounded-full"
-          >
-            {!reduce && (
-              <motion.span
-                animate={{ opacity: [0.15, 0.5, 0.15] }}
-                transition={{ duration: 2.6, repeat: Infinity, ease: "easeInOut" }}
-                className="absolute inset-0 rounded-full shadow-[0_0_24px_rgba(245,185,74,0.4)]"
-              />
-            )}
-            {!reduce && (
-              <motion.span
-                initial={{ x: "-120%" }}
-                animate={{ x: "140%" }}
-                transition={{
-                  duration: 2.4,
-                  repeat: Infinity,
-                  repeatDelay: 1.6,
-                  ease: "easeInOut",
+              <input
+                type={showPass ? "text" : "password"}
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  if (error) setError("");
                 }}
-                className="absolute inset-y-0 w-1/2 skew-x-[-20deg]"
+                placeholder="Enter passcode"
+                aria-label="Passcode"
+                autoComplete="off"
+                spellCheck={false}
+                className="w-full rounded-full border border-gold/40 bg-black/25 py-3 pl-11 pr-14 text-center text-sm tracking-[0.2em] text-cream placeholder:tracking-normal placeholder:text-cream/40 backdrop-blur-sm outline-none transition focus:border-gold/75 focus:ring-2 focus:ring-gold/25"
+              />
+
+              <button
+                type="button"
+                onClick={() => setShowPass((prev) => !prev)}
+                aria-label={showPass ? "Hide passcode" : "Show passcode"}
+                className="absolute right-4 top-1/2 -translate-y-1/2 cursor-pointer text-[11px] font-medium uppercase tracking-wider text-gold-soft/75 transition hover:text-gold-soft"
+              >
+                {showPass ? "Hide" : "Show"}
+              </button>
+            </div>
+
+            <AnimatePresence mode="wait">
+              {error && (
+                <motion.p
+                  key={error}
+                  initial={{ opacity: 0, y: -4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.2, ease: EASE }}
+                  className="text-xs font-medium text-[#FFB4C4]"
+                >
+                  {error}
+                </motion.p>
+              )}
+            </AnimatePresence>
+          </motion.div>
+        )}
+
+        <div className="relative flex items-center justify-center pt-1">
+          <motion.button
+            type="submit"
+            aria-label="Unwrap it"
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 1.45, duration: DUR.med, ease: EASE }}
+            whileHover={{ scale: 1.04 }}
+            whileTap={{ scale: 0.94 }}
+            className="group relative inline-flex cursor-pointer select-none items-center justify-center rounded-full text-sm tracking-wide text-gold-soft"
+          >
+            {/* Left half of pill */}
+            <span
+              aria-hidden
+              className="absolute inset-y-0 left-0 w-1/2 rounded-l-full border border-r-0 border-gold/45 bg-gold/10 backdrop-blur-sm transition-colors duration-200 group-hover:border-gold/70 group-hover:bg-gold/20"
+            />
+            {/* Right half of pill */}
+            <span
+              aria-hidden
+              className="absolute inset-y-0 right-0 w-1/2 rounded-r-full border border-l-0 border-gold/45 bg-gold/10 backdrop-blur-sm transition-colors duration-200 group-hover:border-gold/70 group-hover:bg-gold/20"
+            />
+
+            {/* Vertical ribbon strand */}
+            <span
+              aria-hidden
+              className="pointer-events-none absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2"
+              style={{ width: 2, height: "calc(100% + 12px)" }}
+            >
+              <span
+                className="block h-full w-full rounded-full"
                 style={{
                   background:
-                    "linear-gradient(90deg, transparent, rgba(252,217,140,0.25), transparent)",
+                    "linear-gradient(180deg, rgba(252,217,140,0) 0%, rgba(252,217,140,0.95) 22%, rgba(245,185,74,0.95) 78%, rgba(252,217,140,0) 100%)",
                 }}
               />
-            )}
-          </span>
+            </span>
 
-          {/* Label */}
-          <span className="relative z-10 inline-flex items-center gap-2 px-8 py-3.5">
-            Unwrap it
-            <motion.span
-              animate={
-                reduce ? {} : { rotate: [0, 16, 0], scale: [1, 1.12, 1] }
-              }
-              transition={{ duration: 2.2, repeat: Infinity, ease: "easeInOut" }}
-              className="text-gold"
+            {/* Diamond ribbon knot */}
+            <span
+              aria-hidden
+              className="pointer-events-none absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2"
             >
-              ✦
-            </motion.span>
-          </span>
-        </motion.button>
-      </div>
+              <span className="block h-2.5 w-2.5 rotate-45 rounded-[2px] bg-gold-soft shadow-[0_0_10px_rgba(245,185,74,0.85)] ring-1 ring-[#FFF6DC]/70" />
+            </span>
+
+            {/* Inner glow + shimmer sweep */}
+            <span
+              aria-hidden
+              className="pointer-events-none absolute inset-0 overflow-hidden rounded-full"
+            >
+              {!reduce && (
+                <motion.span
+                  animate={{ opacity: [0.15, 0.5, 0.15] }}
+                  transition={{
+                    duration: 2.6,
+                    repeat: Infinity,
+                    ease: "easeInOut",
+                  }}
+                  className="absolute inset-0 rounded-full shadow-[0_0_24px_rgba(245,185,74,0.4)]"
+                />
+              )}
+              {!reduce && (
+                <motion.span
+                  initial={{ x: "-120%" }}
+                  animate={{ x: "140%" }}
+                  transition={{
+                    duration: 2.4,
+                    repeat: Infinity,
+                    repeatDelay: 1.6,
+                    ease: "easeInOut",
+                  }}
+                  className="absolute inset-y-0 w-1/2 skew-x-[-20deg]"
+                  style={{
+                    background:
+                      "linear-gradient(90deg, transparent, rgba(252,217,140,0.25), transparent)",
+                  }}
+                />
+              )}
+            </span>
+
+            {/* Label */}
+            <span className="relative z-10 inline-flex items-center gap-2 px-8 py-3.5">
+              Unwrap it
+              <motion.span
+                animate={
+                  reduce ? {} : { rotate: [0, 16, 0], scale: [1, 1.12, 1] }
+                }
+                transition={{
+                  duration: 2.2,
+                  repeat: Infinity,
+                  ease: "easeInOut",
+                }}
+                className="text-gold"
+              >
+                ✦
+              </motion.span>
+            </span>
+          </motion.button>
+        </div>
+      </form>
     </motion.div>
   );
 }
@@ -775,7 +947,8 @@ function LightsIgnite() {
             height: 240,
             marginLeft: -120,
             marginTop: -120,
-            borderColor: i === 0 ? "rgba(255,246,220,0.85)" : "rgba(245,185,74,0.65)",
+            borderColor:
+              i === 0 ? "rgba(255,246,220,0.85)" : "rgba(245,185,74,0.65)",
             boxShadow: "0 0 24px rgba(245,185,74,0.5)",
           }}
         />

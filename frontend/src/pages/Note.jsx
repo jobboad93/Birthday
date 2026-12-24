@@ -91,7 +91,7 @@ const STARS = [
 ];
 
 const PARAGRAPHS = [
-  "Note aa? Em cheppanu Sahiluu... neekosam cheppalante ee chinna place assalu saripothundha? Enni ani cheppanu? 🫠 Parichayam ayindhi chaala normal gaane, kani intha fast ga naaku intha close aypoyav — asalu ela aypoyav.. January lo normal ga start ayina mana conversation, eeroju venakki tirigi chuskunte almost one year ayipoyindhi. Naa normal days ni kuda special and happy days ga marchesav. ✨",
+  "Note aa? Em cheppanu Sahiluu... neekosam cheppalante ee chinna place assalu saripothundha? Enni ani cheppanu? 🫠 Parichayam ayindhi chaala normal gaane, kani intha fast ga naaku intha close aypoyav — asalu ela aypoyav... January lo normal ga start ayina mana conversation, eeroju venakki tirigi chuskunte almost one year ayipoyindhi. Naa normal days ni kuda special and happy days ga marchesav. ✨",
   "Chala sarlu nenu neeku kopam teppincha... neeku nachani panulu chesa.. konnisarlu naa limits daati kuda matlada..🥺 Kani kopam unna kuda konni rojulu tarvatha nannu kshaminchi, malli naatho matladav. Nijam cheppalante, nuvvu kopam ga unnappudu chaala baguntav, kani aa face lo eppudu navvu matrame undali, cutie.. 😊",
   "Nuvvu naatho eppatiki undipovali anedhi naa korika, but nuvvu untavo ledho naaku teliyadhu... Kani nuvvu naatho unna anni rojullo, prathi moment ni happy ga, gurthundipoye memory ga undali anukuntunna. 🤍",
   "Happy Birthday, my favourite cute dheyyam ❤️👻. Ee kotha year lo nuvvu anukunna prathi kala nijam avvali, nee life lo eppudu manchi jaragali, and nuvvu eppudu ilage navvuthu happy ga undali ani korukuntunna. Once again, Happy Birthday Sahithi! 🥂✨",
